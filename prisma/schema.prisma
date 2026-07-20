@@ -1,0 +1,143 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SupportRank {
+  ONE_K
+  FIVE_K
+  TEN_K
+}
+
+enum FanStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum ProductionStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  READY_FOR_NOTE
+  COMPLETED
+}
+
+enum DeliveryStatus {
+  NOT_DELIVERED
+  NOTE_DRAFTED
+  DELIVERED
+}
+
+enum ScheduleStatus {
+  PLANNED
+  CONFIRMED
+  DONE
+}
+
+model Fan {
+  id                 String              @id @default(cuid())
+  nickname           String
+  displayName        String?
+  internalMemo       String?
+  status             FanStatus           @default(ACTIVE)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  supportRecords     SupportRecord[]
+  benefitAssignments BenefitAssignment[]
+  messageDrafts      MessageDraft[]
+}
+
+model SupportRecord {
+  id               String      @id @default(cuid())
+  fanId            String
+  targetMonth      String
+  rank             SupportRank
+  continuousMonths Int         @default(1)
+  pointBand        String
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+  fan              Fan         @relation(fields: [fanId], references: [id], onDelete: Cascade)
+
+  @@unique([fanId, targetMonth])
+  @@index([targetMonth, rank])
+}
+
+model Benefit {
+  id          String              @id @default(cuid())
+  rank        SupportRank
+  name        String
+  description String
+  monthTheme  String
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  assignments BenefitAssignment[]
+
+  @@index([rank])
+}
+
+model BenefitAssignment {
+  id               String           @id @default(cuid())
+  fanId            String
+  benefitId        String
+  targetMonth      String
+  productionStatus ProductionStatus @default(NOT_STARTED)
+  deliveryStatus   DeliveryStatus   @default(NOT_DELIVERED)
+  noteLinkId       String?
+  dueDate          DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  fan              Fan              @relation(fields: [fanId], references: [id], onDelete: Cascade)
+  benefit          Benefit          @relation(fields: [benefitId], references: [id], onDelete: Cascade)
+  noteLink         NoteLink?        @relation(fields: [noteLinkId], references: [id], onDelete: SetNull)
+
+  @@index([targetMonth, productionStatus, deliveryStatus])
+}
+
+model NoteLink {
+  id          String              @id @default(cuid())
+  title       String
+  url         String
+  isPublic    Boolean             @default(false)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  assignments BenefitAssignment[]
+}
+
+model MessageDraft {
+  id          String   @id @default(cuid())
+  fanId       String
+  targetMonth String
+  title       String
+  body        String
+  isApproved  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  fan         Fan      @relation(fields: [fanId], references: [id], onDelete: Cascade)
+
+  @@index([targetMonth, isApproved])
+}
+
+model Song {
+  id        String   @id @default(cuid())
+  title     String
+  artist    String
+  mood      String[]
+  isPublic  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model StreamSchedule {
+  id        String         @id @default(cuid())
+  title     String
+  startsAt  DateTime
+  status    ScheduleStatus @default(PLANNED)
+  note      String?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
